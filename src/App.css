@@ -18,6 +18,29 @@
   text-align: center;
 }
 
+.upload-panel__language {
+  display: inline-grid;
+  gap: 6px;
+  justify-items: start;
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.upload-panel__language-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #3a5a72;
+}
+
+.upload-panel__language select {
+  width: 190px;
+  padding: 8px 10px;
+  border: 1px solid #c7d4de;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #153247;
+}
+
 .upload-panel h1 {
   margin: 8px 0 12px;
   font-size: clamp(2.2rem, 5.5vw, 3.1rem);
@@ -163,6 +186,12 @@
   color: #153247;
 }
 
+.mapping-panel select:disabled {
+  background: #f4f8fb;
+  color: #5d7282;
+  cursor: not-allowed;
+}
+
 .toggle-label {
   margin-top: 14px;
   display: flex;
@@ -177,6 +206,12 @@
   width: 16px;
   height: 16px;
   accent-color: #1c6a8f;
+}
+
+.mapping-panel__hint {
+  margin: 6px 0 0;
+  color: #597282;
+  font-size: 0.8rem;
 }
 
 .mapping-panel__summary {

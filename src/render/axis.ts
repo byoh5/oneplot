@@ -1,4 +1,4 @@
-import { naturePreset, ptToMm } from '../presets/nature'
+import { ptToMm, type FigureStylePreset } from '../presets/nature'
 
 export interface PlotAreaMm {
   x: number
@@ -8,6 +8,7 @@ export interface PlotAreaMm {
 }
 
 interface AxisRenderParams {
+  stylePreset: FigureStylePreset
   plotArea: PlotAreaMm
   xTicks: number[]
   yTicks: number[]
@@ -52,6 +53,7 @@ function formatTickLabel(value: number): string {
 }
 
 export function renderAxes({
+  stylePreset,
   plotArea,
   xTicks,
   yTicks,
@@ -60,11 +62,15 @@ export function renderAxes({
   mapX,
   mapY,
 }: AxisRenderParams): string {
-  const axisWidthMm = ptToMm(naturePreset.axis.widthPt)
-  const tickSizeMm = naturePreset.axis.tickSizeMm
-  const axisColor = naturePreset.axis.color
+  const axisWidthMm = ptToMm(stylePreset.axis.widthPt)
+  const tickLabelSizeMm = ptToMm(stylePreset.typography.tickLabelPt)
+  const axisLabelSizeMm = ptToMm(stylePreset.typography.axisLabelPt)
+  const tickSizeMm = stylePreset.axis.tickSizeMm
+  const axisColor = stylePreset.axis.color
+  const fontFamily = escapeXml(stylePreset.typography.fontFamily)
   const baseY = plotArea.y + plotArea.height
-  const yLabelX = plotArea.x - 9
+  const xLabelY = baseY + tickSizeMm + tickLabelSizeMm + 2
+  const yLabelX = plotArea.x - (axisLabelSizeMm + 6.5)
   const yLabelY = plotArea.y + plotArea.height / 2
 
   const xTickMarkup = xTicks
@@ -73,7 +79,7 @@ export function renderAxes({
 
       return `
         <line x1="${x}" y1="${baseY}" x2="${x}" y2="${baseY + tickSizeMm}" stroke="${axisColor}" stroke-width="${axisWidthMm}" />
-        <text x="${x}" y="${baseY + tickSizeMm + 2.7}" text-anchor="middle" fill="${axisColor}" font-size="${naturePreset.typography.tickLabelPt}pt" font-family="${naturePreset.typography.fontFamily}">${formatTickLabel(tick)}</text>
+        <text x="${x}" y="${baseY + tickSizeMm + tickLabelSizeMm * 0.92}" text-anchor="middle" fill="${axisColor}" font-size="${tickLabelSizeMm}" font-family="${fontFamily}">${formatTickLabel(tick)}</text>
       `
     })
     .join('')
@@ -84,7 +90,7 @@ export function renderAxes({
 
       return `
         <line x1="${plotArea.x}" y1="${y}" x2="${plotArea.x - tickSizeMm}" y2="${y}" stroke="${axisColor}" stroke-width="${axisWidthMm}" />
-        <text x="${plotArea.x - tickSizeMm - 1.1}" y="${y + 0.85}" text-anchor="end" fill="${axisColor}" font-size="${naturePreset.typography.tickLabelPt}pt" font-family="${naturePreset.typography.fontFamily}">${formatTickLabel(tick)}</text>
+        <text x="${plotArea.x - tickSizeMm - 1}" y="${y + tickLabelSizeMm * 0.32}" text-anchor="end" fill="${axisColor}" font-size="${tickLabelSizeMm}" font-family="${fontFamily}">${formatTickLabel(tick)}</text>
       `
     })
     .join('')
@@ -95,8 +101,8 @@ export function renderAxes({
       <line x1="${plotArea.x}" y1="${plotArea.y}" x2="${plotArea.x}" y2="${baseY}" stroke="${axisColor}" stroke-width="${axisWidthMm}" />
       ${xTickMarkup}
       ${yTickMarkup}
-      <text x="${plotArea.x + plotArea.width / 2}" y="${baseY + 8}" text-anchor="middle" fill="${axisColor}" font-size="${naturePreset.typography.axisLabelPt}pt" font-family="${naturePreset.typography.fontFamily}">${escapeXml(xLabel)}</text>
-      <text x="${yLabelX}" y="${yLabelY}" transform="rotate(-90 ${yLabelX} ${yLabelY})" text-anchor="middle" fill="${axisColor}" font-size="${naturePreset.typography.axisLabelPt}pt" font-family="${naturePreset.typography.fontFamily}">${escapeXml(yLabel)}</text>
+      <text x="${plotArea.x + plotArea.width / 2}" y="${xLabelY}" text-anchor="middle" fill="${axisColor}" font-size="${axisLabelSizeMm}" font-family="${fontFamily}">${escapeXml(xLabel)}</text>
+      <text x="${yLabelX}" y="${yLabelY}" transform="rotate(-90 ${yLabelX} ${yLabelY})" text-anchor="middle" fill="${axisColor}" font-size="${axisLabelSizeMm}" font-family="${fontFamily}">${escapeXml(yLabel)}</text>
     </g>
   `
 }

@@ -5,8 +5,11 @@ export interface DataPoint {
   y: number
 }
 
-export interface LinearRegressionResult {
-  slope: number
-  intercept: number
+export type RegressionModel = 'linear' | 'polynomial'
+
+export interface RegressionResult {
+  model: RegressionModel
+  degree: number
+  coefficients: number[]
   rSquared: number
 }

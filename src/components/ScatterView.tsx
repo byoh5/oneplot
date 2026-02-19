@@ -1,12 +1,16 @@
+import { useI18n } from '../i18n'
+
 interface ScatterViewProps {
   svgMarkup: string | null
 }
 
 export function ScatterView({ svgMarkup }: ScatterViewProps) {
+  const { t } = useI18n()
+
   if (!svgMarkup) {
     return (
       <div className="scatter-view scatter-view--empty">
-        <p>Upload data and choose numeric columns to generate a scatter plot.</p>
+        <p>{t('scatter.emptyCard')}</p>
       </div>
     )
   }

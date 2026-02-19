@@ -3,6 +3,14 @@ export interface TickedDomain {
   ticks: number[]
 }
 
+export type AxisScaleMode = 'auto' | 'zero-inclusive' | 'zero-centered'
+
+interface TickDomainOptions {
+  tickCount?: number
+  paddingRatio?: number
+  mode?: AxisScaleMode
+}
+
 export interface LinearScale {
   domain: [number, number]
   range: [number, number]
@@ -62,9 +70,10 @@ function padDomain(min: number, max: number, paddingRatio: number): [number, num
 
 export function createTickDomain(
   values: number[],
-  tickCount = 5,
-  paddingRatio = 0.08,
+  options: TickDomainOptions = {},
 ): TickedDomain {
+  const { tickCount = 5, paddingRatio = 0.08, mode = 'auto' } = options
+
   if (values.length === 0) {
     return {
       domain: [0, 1],
@@ -74,7 +83,31 @@ export function createTickDomain(
 
   const minimum = Math.min(...values)
   const maximum = Math.max(...values)
-  const [paddedMin, paddedMax] = padDomain(minimum, maximum, paddingRatio)
+
+  let paddedMin = minimum
+  let paddedMax = maximum
+
+  if (mode === 'zero-centered') {
+    const maxAbsolute = Math.max(Math.abs(minimum), Math.abs(maximum))
+    const centeredBound = maxAbsolute === 0 ? 1 : maxAbsolute * (1 + paddingRatio)
+    paddedMin = -centeredBound
+    paddedMax = centeredBound
+  } else {
+    const paddedDomain = padDomain(minimum, maximum, paddingRatio)
+    paddedMin = paddedDomain[0]
+    paddedMax = paddedDomain[1]
+
+    if (mode === 'zero-inclusive') {
+      if (minimum >= 0) {
+        paddedMin = 0
+      } else if (maximum <= 0) {
+        paddedMax = 0
+      } else {
+        paddedMin = Math.min(paddedMin, 0)
+        paddedMax = Math.max(paddedMax, 0)
+      }
+    }
+  }
 
   const targetTickCount = Math.max(2, tickCount)
   const rawRange = Math.max(paddedMax - paddedMin, Number.EPSILON)
@@ -83,6 +116,12 @@ export function createTickDomain(
 
   let niceMin = Math.floor(paddedMin / tickStep) * tickStep
   let niceMax = Math.ceil(paddedMax / tickStep) * tickStep
+
+  if (mode === 'zero-centered') {
+    const symmetricBound = Math.max(Math.abs(niceMin), Math.abs(niceMax))
+    niceMin = -symmetricBound
+    niceMax = symmetricBound
+  }
 
   if (niceMin === niceMax) {
     niceMin -= tickStep

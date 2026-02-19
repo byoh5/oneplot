@@ -5,14 +5,21 @@ import { ExportButton } from './components/ExportButton'
 import { MappingPanel } from './components/MappingPanel'
 import { ScatterView } from './components/ScatterView'
 import { UploadPanel } from './components/UploadPanel'
-import { calculateLinearRegression } from './core/regression'
+import { calculateRegression } from './core/regression'
+import type { AxisScaleMode } from './core/scales'
+import { useI18n } from './i18n'
+import {
+  defaultFigureStyleId,
+  figureStylePresets,
+  type FigureStyleId,
+} from './presets/nature'
 import {
   calculatePearsonCorrelation,
   extractScatterPoints,
   inferNumericColumns,
 } from './core/stats'
 import { buildScatterSvg } from './render/scatterSvg'
-import type { CsvRow } from './types'
+import type { CsvRow, RegressionModel } from './types'
 
 const DEMO_CSV = `Sample,Concentration,Response
 S01,0.10,1.12
@@ -51,6 +58,7 @@ function normalizeFileNameSegment(rawValue: string): string {
 }
 
 function App() {
+  const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [rows, setRows] = useState<CsvRow[]>([])
   const [numericColumns, setNumericColumns] = useState<string[]>([])
@@ -58,6 +66,12 @@ function App() {
   const [yColumn, setYColumn] = useState('')
   const [datasetName, setDatasetName] = useState('')
   const [showRegression, setShowRegression] = useState(true)
+  const [regressionModel, setRegressionModel] = useState<RegressionModel>('linear')
+  const [polynomialDegree, setPolynomialDegree] = useState(2)
+  const [figureStyleId, setFigureStyleId] = useState<FigureStyleId>(defaultFigureStyleId)
+  const [axisScaleMode, setAxisScaleMode] = useState<AxisScaleMode>('zero-inclusive')
+  const [showFitEquation, setShowFitEquation] = useState(false)
+  const [includeWatermark, setIncludeWatermark] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const points = useMemo(() => {
@@ -68,9 +82,29 @@ function App() {
     return extractScatterPoints(rows, xColumn, yColumn)
   }, [rows, xColumn, yColumn])
 
-  const regression = useMemo(() => calculateLinearRegression(points), [points])
+  const regression = useMemo(
+    () => calculateRegression(points, regressionModel, polynomialDegree),
+    [points, regressionModel, polynomialDegree],
+  )
 
   const pearsonR = useMemo(() => calculatePearsonCorrelation(points), [points])
+  const scatterSvgText = useMemo(
+    () => ({
+      emptyPrompt: t('scatter.emptySvgPrompt'),
+      ariaLabel: t('scatter.svgAriaLabel'),
+      labelR: t('scatter.stats.r'),
+      labelRLinear: t('scatter.stats.rLinear'),
+      labelRSquared: t('scatter.stats.rSquared'),
+      labelFit: t('scatter.stats.fit'),
+      fitLinear: t('scatter.stats.fitLinear'),
+      fitPolynomial: (degree: number) => t('scatter.stats.fitPoly', { degree }),
+      fitNone: t('scatter.stats.fitNone'),
+      labelN: t('scatter.stats.n'),
+      equationPrefix: t('scatter.equationPrefix'),
+      watermarkText: t('watermark.generatedBy'),
+    }),
+    [t],
+  )
 
   const svgMarkup = useMemo(() => {
     if (!xColumn || !yColumn) {
@@ -78,6 +112,11 @@ function App() {
     }
 
     return buildScatterSvg({
+      stylePreset: figureStylePresets[figureStyleId],
+      includeWatermark,
+      axisScaleMode,
+      showFitEquation,
+      text: scatterSvgText,
       points,
       xLabel: xColumn,
       yLabel: yColumn,
@@ -85,7 +124,19 @@ function App() {
       regression,
       showRegression,
     })
-  }, [points, xColumn, yColumn, pearsonR, regression, showRegression])
+  }, [
+    points,
+    xColumn,
+    yColumn,
+    pearsonR,
+    regression,
+    showRegression,
+    figureStyleId,
+    includeWatermark,
+    axisScaleMode,
+    showFitEquation,
+    scatterSvgText,
+  ])
 
   const exportFileName = useMemo(() => {
     if (!xColumn || !yColumn) {
@@ -106,7 +157,7 @@ function App() {
     })
 
     if (severeError) {
-      parsingFailed(`CSV parsing failed: ${severeError.message}`)
+      parsingFailed(t('errors.csvParseFailed', { message: severeError.message }))
       return
     }
 
@@ -118,12 +169,12 @@ function App() {
     const detectedNumericColumns = inferNumericColumns(cleanedRows, headers)
 
     if (cleanedRows.length === 0 || headers.length === 0) {
-      parsingFailed('This CSV is empty or has no usable header row.')
+      parsingFailed(t('errors.csvEmptyOrNoHeader'))
       return
     }
 
     if (detectedNumericColumns.length < 2) {
-      parsingFailed('At least two numeric columns are required for a scatter plot.')
+      parsingFailed(t('errors.requireTwoNumericColumns'))
       return
     }
 
@@ -143,7 +194,7 @@ function App() {
       dynamicTyping: true,
       skipEmptyLines: 'greedy',
       complete: (result) => loadParsedData(sourceLabel, result, setErrorMessage),
-      error: (error) => setErrorMessage(`CSV parsing failed: ${error.message}`),
+      error: (error) => setErrorMessage(t('errors.csvParseFailed', { message: error.message })),
     })
   }
 
@@ -187,15 +238,11 @@ function App() {
         <div className="app-shell">
           <header className="app-header">
             <div>
-              <p className="app-header__eyebrow">One CSV. One Click. One Perfect Plot.</p>
+              <p className="app-header__eyebrow">{t('app.headerEyebrow')}</p>
               <h1>OnePlot</h1>
-              <p className="app-header__subtitle">
-                Turn your CSV into a journal-ready scatter plot in seconds.
-              </p>
+              <p className="app-header__subtitle">{t('app.headerSubtitle')}</p>
             </div>
-            <p className="app-header__privacy">
-              No login. No server upload. 100% in your browser.
-            </p>
+            <p className="app-header__privacy">{t('app.privacy')}</p>
           </header>
 
           <div className="workspace">
@@ -208,9 +255,21 @@ function App() {
                 totalRows={rows.length}
                 validPoints={points.length}
                 showRegression={showRegression}
+                regressionModel={regressionModel}
+                polynomialDegree={polynomialDegree}
+                figureStyleId={figureStyleId}
+                axisScaleMode={axisScaleMode}
+                showFitEquation={showFitEquation}
+                includeWatermark={includeWatermark}
                 onXColumnChange={setXColumn}
                 onYColumnChange={setYColumn}
                 onRegressionToggle={setShowRegression}
+                onRegressionModelChange={setRegressionModel}
+                onPolynomialDegreeChange={setPolynomialDegree}
+                onFigureStyleChange={setFigureStyleId}
+                onAxisScaleModeChange={setAxisScaleMode}
+                onFitEquationToggle={setShowFitEquation}
+                onWatermarkToggle={setIncludeWatermark}
                 onUploadClick={triggerUpload}
               />
               {errorMessage ? <p className="error-text">{errorMessage}</p> : null}
